@@ -135,6 +135,20 @@ func TestGetCurrentBranch_DetachedHEAD(t *testing.T) {
 	assert.Equal(t, "HEAD", branch, "Should return 'HEAD' in detached state")
 }
 
+// TestGetDefaultBranch tests that GetDefaultBranch returns a non-empty branch name.
+func TestGetDefaultBranch(t *testing.T) {
+	repo := setupTestRepo(t)
+
+	originalDir, _ := os.Getwd()
+	defer os.Chdir(originalDir)
+	err := os.Chdir(repo)
+	require.NoError(t, err)
+
+	branch, err := git.GetDefaultBranch()
+	assert.NoError(t, err, "GetDefaultBranch should succeed")
+	assert.NotEmpty(t, branch, "Default branch name should not be empty")
+}
+
 // TestListBranches_MultipleBranches tests listing branches with multiple branches present.
 func TestListBranches_MultipleBranches(t *testing.T) {
 	repo := setupTestRepo(t)
@@ -149,13 +163,39 @@ func TestListBranches_MultipleBranches(t *testing.T) {
 	exec.Command("git", "branch", "feature-b").Run()
 	exec.Command("git", "branch", "test-1").Run()
 
-	// List branches
+	// List branches (current branch = default branch here, so both are the same exclusion)
 	branches, err := git.ListBranches()
 	assert.NoError(t, err, "ListBranches should succeed")
-	assert.Len(t, branches, 3, "Should return 3 branches (excluding current)")
+	assert.Len(t, branches, 3, "Should return 3 branches (excluding current and default)")
 	assert.Contains(t, branches, "feature-a")
 	assert.Contains(t, branches, "feature-b")
 	assert.Contains(t, branches, "test-1")
+}
+
+// TestListBranches_ExcludesDefaultBranch tests that default branch is excluded even when not current.
+func TestListBranches_ExcludesDefaultBranch(t *testing.T) {
+	repo := setupTestRepo(t)
+
+	originalDir, _ := os.Getwd()
+	defer os.Chdir(originalDir)
+	err := os.Chdir(repo)
+	require.NoError(t, err)
+
+	// Get the default branch (e.g., "main" or "master")
+	defaultBranch, err := git.GetDefaultBranch()
+	require.NoError(t, err)
+
+	// Switch to a non-default branch
+	exec.Command("git", "checkout", "-b", "feature-branch").Run()
+
+	// Create another non-default branch
+	exec.Command("git", "branch", "another-feature").Run()
+
+	branches, err := git.ListBranches()
+	assert.NoError(t, err)
+	assert.NotContains(t, branches, defaultBranch, "Default branch should be excluded")
+	assert.Contains(t, branches, "another-feature")
+	assert.NotContains(t, branches, "feature-branch", "Current branch should also be excluded")
 }
 
 // TestListBranches_ExcludesCurrentBranch tests that current branch is excluded.
