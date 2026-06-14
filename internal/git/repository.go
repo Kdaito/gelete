@@ -50,3 +50,26 @@ func GetCurrentBranch() (string, error) {
 
 	return branch, nil
 }
+
+// GetDefaultBranch returns the repository's default branch name.
+// It checks the remote HEAD reference first, then git config, then falls back to "main".
+func GetDefaultBranch() (string, error) {
+	// Try remote HEAD reference (e.g., "origin/main" → "main")
+	cmd := exec.Command("git", "symbolic-ref", "refs/remotes/origin/HEAD", "--short")
+	if output, err := cmd.Output(); err == nil {
+		ref := strings.TrimSpace(string(output))
+		if parts := strings.SplitN(ref, "/", 2); len(parts) == 2 {
+			return parts[1], nil
+		}
+	}
+
+	// Try git config init.defaultBranch
+	cmd = exec.Command("git", "config", "init.defaultBranch")
+	if output, err := cmd.Output(); err == nil {
+		if branch := strings.TrimSpace(string(output)); branch != "" {
+			return branch, nil
+		}
+	}
+
+	return "main", nil
+}

@@ -7,35 +7,35 @@ import (
 	"strings"
 )
 
-// ListBranches returns a list of all local git branches, excluding the current branch.
-// Branches are returned in alphabetical order.
+// ListBranches returns a list of all local git branches, excluding the current branch
+// and the default branch. Branches are returned in alphabetical order.
 func ListBranches() ([]string, error) {
-	// Get current branch to exclude it
 	currentBranch, err := GetCurrentBranch()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get current branch: %w", err)
 	}
 
-	// List all branches using git branch --format
+	defaultBranch, err := GetDefaultBranch()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get default branch: %w", err)
+	}
+
 	cmd := exec.Command("git", "branch", "--format=%(refname:short)")
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list branches: %w", err)
 	}
 
-	// Parse output (one branch per line)
 	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
 	var branches []string
 
 	for _, line := range lines {
 		branch := strings.TrimSpace(line)
-		// Skip empty lines and current branch
-		if branch != "" && branch != currentBranch {
+		if branch != "" && branch != currentBranch && branch != defaultBranch {
 			branches = append(branches, branch)
 		}
 	}
 
-	// Sort alphabetically for consistent output
 	sort.Strings(branches)
 
 	return branches, nil
